@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mom Walks the Dogs</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: linear-gradient(to bottom, #87ceeb 0%, #b8e6f5 60%, #a8d99b 60%, #6fb958 100%);
+    font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif;
+    overflow: hidden;
+    color: #2a2a2a;
+  }
+
+  #game-wrap {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  canvas {
+    display: block;
+    background: transparent;
+    image-rendering: -webkit-optimize-contrast;
+    border: none;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  #hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    font-weight: bold;
+  }
+
+  .panel {
+    background: rgba(255, 255, 255, 0.85);
+    border: 3px solid #4a3b2a;
+    border-radius: 12px;
+    padding: 8px 14px;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+  }
+
+  #score { font-size: 22px; color: #6b3a8c; }
+  #score .num { color: #2a8c3a; font-size: 28px; margin-left: 6px; }
+  #score .num.bad { color: #c0392b; }
+
+  #timer { font-size: 22px; color: #4a3b2a; }
+  #timer .num { font-size: 28px; margin-left: 6px; color: #d35400; }
+
+  #legend {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    z-index: 10;
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  #legend .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    text-align: center;
+  }
+
+  #overlay.hidden { display: none; }
+
+  .card {
+    background: #fffaf0;
+    border: 4px solid #4a3b2a;
+    border-radius: 18px;
+    padding: 28px 36px;
+    max-width: 520px;
+    box-shadow: 0 10px 0 rgba(0,0,0,0.2);
+  }
+
+  .card h1 {
+    margin: 0 0 6px;
+    font-size: 36px;
+    color: #6b3a8c;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 24px;
+    color: #2a8c3a;
+  }
+  .card p {
+    margin: 8px 0;
+    font-size: 17px;
+    line-height: 1.4;
+  }
+  .card .controls {
+    background: #f5ebd9;
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin: 12px 0;
+    font-size: 15px;
+  }
+  .card button {
+    margin-top: 14px;
+    background: #6b3a8c;
+    color: white;
+    border: none;
+    font: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    padding: 12px 28px;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #4a2862;
+    transition: transform 0.05s, box-shadow 0.05s;
+  }
+  .card button:hover { background: #7d4aa0; }
+  .card button:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #4a2862;
+  }
+
+  .legend-icon {
+    width: 28px; height: 28px;
+    display: inline-block;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+
+  <div id="hud">
+    <div id="score" class="panel">Score: <span class="num" id="score-num">0</span></div>
+    <div id="timer" class="panel">Time: <span class="num" id="timer-num">60</span></div>
+  </div>
+
+  <div id="legend" class="panel">
+    <div class="row"><svg class="legend-icon" viewBox="0 0 40 40"><use href="#cupcake-sprite"/></svg> Cupcake = +10</div>
+    <div class="row"><svg class="legend-icon" viewBox="0 0 40 40"><use href="#shrimp-sprite"/></svg> Shrimp tail = −5</div>
+  </div>
+
+  <div id="overlay">
+    <div class="card" id="start-card">
+      <h1>Mom Walks the Dogs!</h1>
+      <p>Help Mom and her two pups stroll through the park. Grab every cupcake you can — but watch out for stinky shrimp tails on the sidewalk!</p>
+      <div class="controls">
+        <strong>Controls</strong><br/>
+        ← → arrow keys or A / D to move<br/>
+        On phone: tap left or right side of screen
+      </div>
+      <p><strong>Cupcake:</strong> +10 points &nbsp; <strong>Shrimp tail:</strong> −5 points</p>
+      <button id="start-btn">Start Walking</button>
+    </div>
+    <div class="card hidden" id="end-card" style="display:none">
+      <h1>Walk Complete!</h1>
+      <h2>Final Score: <span id="final-score">0</span></h2>
+      <p id="end-msg">Good walk!</p>
+      <button id="restart-btn">Walk Again</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reusable SVG sprite defs (drawn cartoon-style based on the photos) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- CUPCAKE -->
+    <symbol id="cupcake-sprite" viewBox="0 0 40 40">
+      <!-- wrapper -->
+      <path d="M8 22 L32 22 L29 38 L11 38 Z" fill="#c97a4a" stroke="#5a3318" stroke-width="1.5"/>
+      <path d="M11 24 L11 38 M15 24 L15 38 M19 24 L19 38 M23 24 L23 38 M27 24 L27 38 M29 24 L29 38"
+            stroke="#5a3318" stroke-width="0.6" opacity="0.5"/>
+      <!-- frosting -->
+      <path d="M6 22 Q8 14 14 14 Q16 8 20 10 Q24 6 28 12 Q34 12 34 22 Z" fill="#ffb6d9" stroke="#5a3318" stroke-width="1.5"/>
+      <circle cx="14" cy="16" r="1.2" fill="#ffe6f0"/>
+      <circle cx="22" cy="12" r="1.2" fill="#ffe6f0"/>
+      <!-- sprinkles -->
+      <rect x="13" y="19" width="2" height="0.8" fill="#ffe14a" transform="rotate(20 14 19)"/>
+      <rect x="20" y="17" width="2" height="0.8" fill="#4ad6ff" transform="rotate(-30 21 17)"/>
+      <rect x="25" y="20" width="2" height="0.8" fill="#a64aff" transform="rotate(40 26 20)"/>
+      <!-- cherry -->
+      <circle cx="20" cy="8" r="2.5" fill="#e63946" stroke="#5a3318" stroke-width="1"/>
+      <path d="M20 6 Q21 4 23 5" stroke="#3a6b2a" stroke-width="1" fill="none"/>
+    </symbol>
+
+    <!-- SHRIMP TAIL (the discarded shell after eating: curled, segmented body + fan tail) -->
+    <symbol id="shrimp-sprite" viewBox="0 0 40 40">
+      <!-- Curled C-shape body of overlapping shell segments.
+           Drawn from the wide "neck" (where the meat was) curling around to the tail fan. -->
+
+      <!-- segment 1 (widest, where it was bitten off — meat showing) -->
+      <path d="M8 14 Q6 20 8 26 L14 24 Q14 20 14 16 Z"
+            fill="#ffd2c4" stroke="#a83a20" stroke-width="0.9"/>
+      <!-- exposed pinkish-white meat at the cut end -->
+      <ellipse cx="9" cy="20" rx="2.2" ry="3.2" fill="#fff0e8" stroke="#d09080" stroke-width="0.5"/>
+      <path d="M8 18 Q10 20 8 22" fill="none" stroke="#d09080" stroke-width="0.4"/>
+
+      <!-- segment 2 -->
+      <path d="M13 14 Q12 20 13 26 L19 23 Q19 19 19 15 Z"
+            fill="#ff9070" stroke="#a83a20" stroke-width="0.9"/>
+      <!-- highlight stripe -->
+      <path d="M14 16 Q14 20 14 24" stroke="#ffd2b8" stroke-width="0.8" fill="none" opacity="0.7"/>
+
+      <!-- segment 3 -->
+      <path d="M18 13 Q17 20 18 25 L24 22 Q24 19 23.5 14 Z"
+            fill="#ff7a55" stroke="#a83a20" stroke-width="0.9"/>
+      <path d="M19 15 Q19 20 19 23" stroke="#ffc0a0" stroke-width="0.8" fill="none" opacity="0.7"/>
+
+      <!-- segment 4 -->
+      <path d="M23 13 Q22 19 24 24 L28.5 20 Q28 16 27 13 Z"
+            fill="#ff6a48" stroke="#a83a20" stroke-width="0.9"/>
+      <path d="M24 14 Q24 18 24 22" stroke="#ffb89c" stroke-width="0.7" fill="none" opacity="0.7"/>
+
+      <!-- segment 5 (narrowest, just before the fan) -->
+      <path d="M27 13 Q27 17 29 21 L31 18 Q30 15 30 13 Z"
+            fill="#e85a3a" stroke="#a83a20" stroke-width="0.9"/>
+
+      <!-- ====== FAN TAIL (telson + uropods) — flat fan shape with 5 blades ====== -->
+      <!-- center blade (telson) — pointed -->
+      <path d="M30 18 L37 14 L36 19 L31 20 Z"
+            fill="#ff8866" stroke="#a83a20" stroke-width="0.9"/>
+      <!-- upper outer uropod -->
+      <path d="M30 17 L35 9 L37 13 L31 18 Z"
+            fill="#ff7050" stroke="#a83a20" stroke-width="0.9"/>
+      <!-- top inner uropod -->
+      <path d="M30 18 L34 11 L36 14 L31 18 Z"
+            fill="#ff8060" stroke="#a83a20" stroke-width="0.7" opacity="0.95"/>
+      <!-- lower outer uropod -->
+      <path d="M30 19 L35 27 L37 22 L31 20 Z"
+            fill="#ff7050" stroke="#a83a20" stroke-width="0.9"/>
+      <!-- bottom inner uropod -->
+      <path d="M30 19 L34 25 L36 21 L31 19 Z"
+            fill="#ff8060" stroke="#a83a20" stroke-width="0.7" opacity="0.95"/>
+      <!-- thin radiating fan rays -->
+      <g stroke="#a83a20" stroke-width="0.35" opacity="0.8" fill="none">
+        <path d="M31 18 L36 11"/>
+        <path d="M31 18 L37 13"/>
+        <path d="M31 19 L37 17"/>
+        <path d="M31 19 L37 22"/>
+        <path d="M31 20 L36 26"/>
+      </g>
+
+      <!-- darker shell speckles for texture -->
+      <circle cx="16" cy="17" r="0.35" fill="#a83a20" opacity="0.6"/>
+      <circle cx="21" cy="16" r="0.35" fill="#a83a20" opacity="0.6"/>
+      <circle cx="25" cy="16" r="0.3" fill="#a83a20" opacity="0.6"/>
+      <circle cx="17" cy="22" r="0.3" fill="#a83a20" opacity="0.5"/>
+      <circle cx="22" cy="22" r="0.3" fill="#a83a20" opacity="0.5"/>
+    </symbol>
+
+    <!-- MOM (slim figure: silver-gray wavy hair, natural face, gray sweater, black pants) -->
+    <symbol id="mom-sprite" viewBox="0 0 120 200">
+      <!-- back leg (slimmer) -->
+      <g id="mom-leg-back">
+        <rect x="60" y="128" width="11" height="62" rx="4" fill="#1a1a1a"/>
+        <ellipse cx="65.5" cy="192" rx="8" ry="4" fill="#2a2a2a" stroke="#0a0a0a" stroke-width="1"/>
+      </g>
+      <!-- front leg (slimmer) -->
+      <g id="mom-leg-front">
+        <rect x="48" y="128" width="11" height="62" rx="4" fill="#0d0d0d"/>
+        <ellipse cx="53.5" cy="192" rx="8" ry="4" fill="#2a2a2a" stroke="#0a0a0a" stroke-width="1"/>
+      </g>
+
+      <!-- sweater (gray, slim fit, slight drape) -->
+      <path d="M44 76
+               Q43 73 47 70
+               L52 66
+               L68 66
+               L73 70
+               Q77 73 76 76
+               L78 132
+               Q60 136 42 132 Z"
+            fill="#b8b8b8" stroke="#4a4a4a" stroke-width="1.3"/>
+      <!-- subtle knit lines -->
+      <g stroke="#9a9a9a" stroke-width="0.45" opacity="0.6">
+        <line x1="46" y1="78" x2="46" y2="130"/>
+        <line x1="52" y1="74" x2="52" y2="132"/>
+        <line x1="58" y1="72" x2="58" y2="133"/>
+        <line x1="62" y1="72" x2="62" y2="133"/>
+        <line x1="68" y1="74" x2="68" y2="132"/>
+        <line x1="74" y1="78" x2="74" y2="130"/>
+      </g>
+      <!-- white tee peeking out at hem -->
+      <path d="M42 130 Q60 134 78 130 L78 138 Q60 142 42 138 Z" fill="#f6f3ec" stroke="#4a4a4a" stroke-width="0.9"/>
+
+      <!-- back arm holding leash -->
+      <path d="M73 74 Q82 92 80 116 L74 116 Q76 96 70 80 Z" fill="#b8b8b8" stroke="#4a4a4a" stroke-width="1"/>
+      <circle cx="78" cy="118" r="4" fill="#f0c9a8" stroke="#5a3318" stroke-width="0.8"/>
+      <!-- front arm -->
+      <path d="M47 74 Q40 92 42 116 L48 116 Q46 96 50 80 Z" fill="#b8b8b8" stroke="#4a4a4a" stroke-width="1"/>
+      <circle cx="44" cy="118" r="4" fill="#f0c9a8" stroke="#5a3318" stroke-width="0.8"/>
+
+      <!-- neck -->
+      <path d="M55 56 L55 66 L65 66 L65 56 Z" fill="#f0c9a8" stroke="#5a3318" stroke-width="0.8"/>
+      <!-- collarbone shadow -->
+      <path d="M52 68 Q60 72 68 68" fill="none" stroke="#d9a878" stroke-width="0.6" opacity="0.6"/>
+
+      <!-- ============================================ -->
+      <!-- HEAD + HAIR (correct z-order: back hair, face, side hair, bangs, features) -->
+      <!-- ============================================ -->
+
+      <!-- 1. BACK HAIR: a single closed shape that sits behind the head.
+           It frames the head from above and drapes down past the shoulders.
+           Critically, this shape does NOT cover the face area. -->
+      <path d="M44 36
+               Q40 22 50 14
+               Q60 8 70 14
+               Q80 22 76 36
+               L80 76
+               Q74 70 72 60
+               L72 36
+               L48 36
+               L48 60
+               Q46 70 40 76 Z"
+            fill="#cfd2d5" stroke="#6a6e72" stroke-width="1"/>
+
+      <!-- 2. FACE: drawn on TOP of back hair so it is fully visible -->
+      <ellipse cx="60" cy="38" rx="12" ry="16" fill="#f3cdac" stroke="#a87852" stroke-width="0.9"/>
+      <!-- cheek warmth -->
+      <ellipse cx="53" cy="44" rx="2.2" ry="1.5" fill="#e8a888" opacity="0.5"/>
+      <ellipse cx="67" cy="44" rx="2.2" ry="1.5" fill="#e8a888" opacity="0.5"/>
+      <!-- soft jawline shadow -->
+      <path d="M51 47 Q60 55 69 47" fill="none" stroke="#c89878" stroke-width="0.5" opacity="0.45"/>
+
+      <!-- 3. SIDE HAIR TENDRILS: small wavy strands beside the face, drawn AFTER the face
+           so they overlap the temples but leave the center of the face clear. -->
+      <path d="M48 28 Q44 38 46 50 Q43 58 47 68 Q45 72 47 76 L43 76 Q40 66 43 56 Q40 44 44 32 Z"
+            fill="#cfd2d5" stroke="#6a6e72" stroke-width="0.8"/>
+      <path d="M72 28 Q76 38 74 50 Q77 58 73 68 Q75 72 73 76 L77 76 Q80 66 77 56 Q80 44 76 32 Z"
+            fill="#cfd2d5" stroke="#6a6e72" stroke-width="0.8"/>
+      <!-- wave highlight strokes -->
+      <path d="M45 34 Q43 44 45 54 Q42 62 45 72" fill="none" stroke="#e8eaec" stroke-width="0.6" opacity="0.8"/>
+      <path d="M75 34 Q77 44 75 54 Q78 62 75 72" fill="none" stroke="#e8eaec" stroke-width="0.6" opacity="0.8"/>
+
+      <!-- 4. BANGS: a thin sweep across the upper forehead only,
+           leaving eyes/nose/mouth fully visible -->
+      <path d="M49 26
+               Q54 22 60 24
+               Q66 22 71 26
+               Q68 30 62 30
+               L58 30
+               Q52 30 49 30 Z"
+            fill="#cfd2d5" stroke="#6a6e72" stroke-width="0.8"/>
+      <!-- a soft strand crossing the brow -->
+      <path d="M50 28 Q60 32 70 28" fill="none" stroke="#aab0b6" stroke-width="0.6" opacity="0.7"/>
+
+      <!-- 5. EYEBROWS -->
+      <path d="M52 33.6 Q55 32.6 58 33.4" fill="none" stroke="#7a7d80" stroke-width="1" stroke-linecap="round"/>
+      <path d="M62 33.4 Q65 32.6 68 33.6" fill="none" stroke="#7a7d80" stroke-width="1" stroke-linecap="round"/>
+
+      <!-- 6. EYES (whites + iris + pupil + highlight) -->
+      <ellipse cx="55" cy="37" rx="1.7" ry="1.2" fill="#ffffff" stroke="#5a3318" stroke-width="0.4"/>
+      <circle cx="55" cy="37" r="0.85" fill="#5a8c7a"/>
+      <circle cx="55" cy="37" r="0.42" fill="#1a1a1a"/>
+      <circle cx="55.3" cy="36.7" r="0.2" fill="#fff"/>
+
+      <ellipse cx="65" cy="37" rx="1.7" ry="1.2" fill="#ffffff" stroke="#5a3318" stroke-width="0.4"/>
+      <circle cx="65" cy="37" r="0.85" fill="#5a8c7a"/>
+      <circle cx="65" cy="37" r="0.42" fill="#1a1a1a"/>
+      <circle cx="65.3" cy="36.7" r="0.2" fill="#fff"/>
+
+      <!-- 7. GLASSES (thin red frames) -->
+      <ellipse cx="55" cy="37" rx="3" ry="2.4" fill="none" stroke="#b03020" stroke-width="0.8"/>
+      <ellipse cx="65" cy="37" rx="3" ry="2.4" fill="none" stroke="#b03020" stroke-width="0.8"/>
+      <line x1="58" y1="37" x2="62" y2="37" stroke="#b03020" stroke-width="0.7"/>
+
+      <!-- 8. NOSE (gentle bridge + nostril dot) -->
+      <path d="M60 39 Q59 42 60.2 44" fill="none" stroke="#b88858" stroke-width="0.6" stroke-linecap="round"/>
+      <ellipse cx="60" cy="44.2" rx="1.3" ry="0.5" fill="#d9a878" opacity="0.4"/>
+
+      <!-- 9. MOUTH (natural smile, upper + lower lip) -->
+      <path d="M56.5 48 Q60 49.5 63.5 48" fill="none" stroke="#9a4a4a" stroke-width="0.7" stroke-linecap="round"/>
+      <path d="M57 47.6 Q58.5 46.9 60 47.3 Q61.5 46.9 63 47.6 Q60 48.2 57 47.6 Z" fill="#d07a7a" opacity="0.65"/>
+      <path d="M57 48.2 Q60 50 63 48.2 Q60 49.4 57 48.2 Z" fill="#e09595" opacity="0.7"/>
+
+      <!-- 10. earrings + necklace -->
+      <circle cx="48.5" cy="41" r="0.7" fill="#b03020"/>
+      <circle cx="71.5" cy="41" r="0.7" fill="#b03020"/>
+      <path d="M54 62 Q60 70 66 62" fill="none" stroke="#9aa0a8" stroke-width="0.8"/>
+      <circle cx="60" cy="68" r="1.1" fill="#7a8088"/>
+    </symbol>
+
+    <!-- DOG 1: Jack Russell-style, brown & white (front dog in photo) -->
+    <symbol id="dog1-sprite" viewBox="0 0 100 70">
+      <!-- back legs -->
+      <rect x="14" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1"/>
+      <rect x="22" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1"/>
+      <!-- front legs -->
+      <rect x="62" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1"/>
+      <rect x="70" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1"/>
+      <!-- body -->
+      <ellipse cx="48" cy="42" rx="32" ry="14" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1.2"/>
+      <!-- brown patch on body -->
+      <path d="M22 36 Q26 28 36 30 Q34 42 24 42 Z" fill="#a87246" stroke="#4a3a2a" stroke-width="1"/>
+      <path d="M58 32 Q66 30 70 38 Q66 44 58 42 Z" fill="#a87246" stroke="#4a3a2a" stroke-width="1"/>
+      <!-- tail -->
+      <path d="M16 38 Q8 30 10 24" fill="none" stroke="#4a3a2a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M16 38 Q8 30 10 24" fill="none" stroke="#f8f4ea" stroke-width="2" stroke-linecap="round"/>
+      <!-- head -->
+      <ellipse cx="80" cy="34" rx="14" ry="13" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1.2"/>
+      <!-- brown muzzle/eye area -->
+      <path d="M70 28 Q78 22 86 26 Q90 32 84 38 Q76 38 70 34 Z" fill="#b87a4a" stroke="#4a3a2a" stroke-width="1"/>
+      <!-- ears (folded) -->
+      <path d="M72 22 Q70 16 76 16 L78 26 Z" fill="#a87246" stroke="#4a3a2a" stroke-width="1"/>
+      <path d="M86 22 Q88 16 84 16 L82 26 Z" fill="#a87246" stroke="#4a3a2a" stroke-width="1"/>
+      <!-- snout -->
+      <ellipse cx="92" cy="36" rx="5" ry="4" fill="#f8f4ea" stroke="#4a3a2a" stroke-width="1"/>
+      <!-- nose -->
+      <ellipse cx="95" cy="34" rx="2" ry="1.5" fill="#2a1a1a"/>
+      <!-- mouth -->
+      <path d="M93 38 Q90 40 88 38" fill="none" stroke="#2a1a1a" stroke-width="1"/>
+      <!-- eye -->
+      <circle cx="82" cy="30" r="1.4" fill="#2a1a1a"/>
+      <circle cx="82.3" cy="29.7" r="0.4" fill="#fff"/>
+      <!-- collar -->
+      <rect x="66" y="42" width="10" height="3" fill="#5a3318"/>
+      <circle cx="71" cy="46" r="1.5" fill="#d4a017"/>
+    </symbol>
+
+    <!-- DOG 2: black & white (back dog in photo) -->
+    <symbol id="dog2-sprite" viewBox="0 0 100 70">
+      <!-- back legs -->
+      <rect x="14" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#1a1a1a" stroke-width="1"/>
+      <rect x="22" y="44" width="7" height="20" rx="2" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1"/>
+      <!-- front legs -->
+      <rect x="62" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#1a1a1a" stroke-width="1"/>
+      <rect x="70" y="44" width="7" height="20" rx="2" fill="#f8f4ea" stroke="#1a1a1a" stroke-width="1"/>
+      <!-- body white -->
+      <ellipse cx="48" cy="42" rx="32" ry="14" fill="#f8f4ea" stroke="#1a1a1a" stroke-width="1.2"/>
+      <!-- black patch over back -->
+      <path d="M18 38 Q30 24 50 28 Q60 34 56 44 Q40 44 22 44 Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1"/>
+      <!-- tail (wagging up) -->
+      <path d="M16 40 Q10 34 6 22" fill="none" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- head -->
+      <ellipse cx="80" cy="32" rx="14" ry="13" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1.2"/>
+      <!-- white blaze down center of face -->
+      <path d="M78 24 Q80 30 82 42 L86 42 Q90 32 86 24 Z" fill="#f8f4ea" stroke="#1a1a1a" stroke-width="0.8"/>
+      <!-- ears (one flopped) -->
+      <path d="M70 20 Q66 14 72 14 L76 24 Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1"/>
+      <path d="M88 20 Q92 14 86 14 L84 24 Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1"/>
+      <!-- snout (white) -->
+      <ellipse cx="92" cy="34" rx="5" ry="4" fill="#f8f4ea" stroke="#1a1a1a" stroke-width="1"/>
+      <!-- nose -->
+      <ellipse cx="95" cy="32" rx="2" ry="1.5" fill="#2a1a1a"/>
+      <!-- mouth -->
+      <path d="M93 36 Q90 38 87 36" fill="none" stroke="#2a1a1a" stroke-width="1"/>
+      <!-- eyes -->
+      <circle cx="76" cy="28" r="1.4" fill="#f8d040"/>
+      <circle cx="76.3" cy="27.7" r="0.6" fill="#2a1a1a"/>
+      <!-- collar -->
+      <rect x="66" y="42" width="10" height="3" fill="#5a8c4a"/>
+      <circle cx="71" cy="46" r="1.5" fill="#c0c0c0"/>
+    </symbol>
+
+    <!-- LEASH connection helper drawn in main canvas via lines -->
+  </defs>
+</svg>
+
+<script>
+(function () {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // ====== sprite rasterization helpers ======
+  // We rasterize each SVG <symbol> into an offscreen <img> once for fast canvas drawing.
+  function svgUseToImage(spriteId, width, height) {
+    const wrapper = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+        ${document.getElementById(spriteId).outerHTML.replace('<symbol', '<svg').replace('</symbol>', '</svg>')}
+      </svg>`;
+    // Simpler: rebuild standalone SVG from the symbol's contents
+    return new Promise((resolve) => {
+      const sym = document.getElementById(spriteId);
+      const vb = sym.getAttribute('viewBox') || `0 0 ${width} ${height}`;
+      const inner = sym.innerHTML;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${width}" height="${height}">${inner}</svg>`;
+      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { resolve(img); URL.revokeObjectURL(url); };
+      img.onerror = () => { resolve(null); URL.revokeObjectURL(url); };
+      img.src = url;
+    });
+  }
+
+  const SPRITES = {};
+  async function loadSprites() {
+    const [mom, dog1, dog2, cupcake, shrimp] = await Promise.all([
+      svgUseToImage('mom-sprite', 120, 200),
+      svgUseToImage('dog1-sprite', 100, 70),
+      svgUseToImage('dog2-sprite', 100, 70),
+      svgUseToImage('cupcake-sprite', 50, 50),
+      svgUseToImage('shrimp-sprite', 50, 50),
+    ]);
+    SPRITES.mom = mom;
+    SPRITES.dog1 = dog1;
+    SPRITES.dog2 = dog2;
+    SPRITES.cupcake = cupcake;
+    SPRITES.shrimp = shrimp;
+  }
+
+  // ====== game state ======
+  const GROUND_Y = H - 70;   // sidewalk y-line
+  const GAME_TIME = 60;       // seconds
+
+  const player = {
+    x: W / 2,
+    y: GROUND_Y - 20,
+    w: 90,
+    h: 160,
+    vx: 0,
+    speed: 6,
+    walkPhase: 0,
+  };
+
+  const dogs = [
+    // dog1 (brown/white) — closer to mom on left
+    { x: player.x - 60, y: GROUND_Y - 10, w: 80, h: 56, walkPhase: 0.6 },
+    // dog2 (black/white) — slightly further
+    { x: player.x - 130, y: GROUND_Y - 12, w: 80, h: 56, walkPhase: 1.2 },
+  ];
+
+  let score = 0;
+  let timeLeft = GAME_TIME;
+  let running = false;
+  let lastTime = 0;
+  let timerInterval = null;
+
+  // collectibles
+  const collectibles = []; // each: {type:'cupcake'|'shrimp', x, y, w, h, vy, rot, rotV}
+
+  // particles for hit feedback
+  const particles = []; // {x,y,vx,vy,life,text,color}
+
+  // input
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    keys[e.key.toLowerCase()] = true;
+    if (['arrowleft','arrowright',' ','a','d'].includes(e.key.toLowerCase())) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+  // touch
+  let touchDir = 0;
+  canvas.addEventListener('touchstart', handleTouch);
+  canvas.addEventListener('touchmove', handleTouch);
+  canvas.addEventListener('touchend', () => touchDir = 0);
+  function handleTouch(e) {
+    e.preventDefault();
+    const t = e.touches[0];
+    if (!t) { touchDir = 0; return; }
+    const rect = canvas.getBoundingClientRect();
+    const x = t.clientX - rect.left;
+    touchDir = (x < rect.width / 2) ? -1 : 1;
+  }
+
+  // ====== UI elements ======
+  const overlay = document.getElementById('overlay');
+  const startCard = document.getElementById('start-card');
+  const endCard = document.getElementById('end-card');
+  const startBtn = document.getElementById('start-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  const scoreNum = document.getElementById('score-num');
+  const timerNum = document.getElementById('timer-num');
+  const finalScore = document.getElementById('final-score');
+  const endMsg = document.getElementById('end-msg');
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+  function startGame() {
+    score = 0;
+    timeLeft = GAME_TIME;
+    collectibles.length = 0;
+    particles.length = 0;
+    player.x = W / 2;
+    player.vx = 0;
+    dogs[0].x = player.x - 70;
+    dogs[1].x = player.x - 140;
+    updateHUD();
+
+    overlay.classList.add('hidden');
+    startCard.style.display = 'none';
+    endCard.style.display = 'none';
+    running = true;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (!running) return;
+      timeLeft -= 1;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        endGame();
+      }
+      updateHUD();
+    }, 1000);
+  }
+
+  function endGame() {
+    running = false;
+    if (timerInterval) clearInterval(timerInterval);
+    overlay.classList.remove('hidden');
+    startCard.style.display = 'none';
+    endCard.style.display = 'block';
+    finalScore.textContent = score;
+    if (score >= 200) endMsg.textContent = "Wow! Mom and the pups feasted. Hall of fame walk!";
+    else if (score >= 100) endMsg.textContent = "Great walk! The dogs are very happy.";
+    else if (score >= 30) endMsg.textContent = "Nice walk in the park.";
+    else if (score >= 0) endMsg.textContent = "Watch out for those shrimp tails next time!";
+    else endMsg.textContent = "Yikes — too many shrimp tails. Mom needs a hand sanitizer.";
+  }
+
+  function updateHUD() {
+    scoreNum.textContent = score;
+    scoreNum.classList.toggle('bad', score < 0);
+    timerNum.textContent = timeLeft;
+  }
+
+  // ====== spawning ======
+  let spawnTimer = 0;
+  function maybeSpawn(dt) {
+    spawnTimer -= dt;
+    if (spawnTimer > 0) return;
+    // base interval gets shorter as time runs down
+    const t = 1 - (timeLeft / GAME_TIME);
+    spawnTimer = 0.45 + Math.random() * 0.55 - t * 0.25;
+
+    // 65% cupcake, 35% shrimp
+    const isCupcake = Math.random() < 0.65;
+    const size = isCupcake ? 50 : 46;
+    const item = {
+      type: isCupcake ? 'cupcake' : 'shrimp',
+      x: 30 + Math.random() * (W - 60 - size),
+      y: -size - 10,
+      w: size, h: size,
+      vy: 120 + Math.random() * 110 + t * 90, // px/s
+      rot: Math.random() * Math.PI * 2,
+      rotV: (Math.random() - 0.5) * 2.5,
+    };
+    collectibles.push(item);
+  }
+
+  // ====== collision (axis-aligned hitbox on player) ======
+  function playerHitbox() {
+    return { x: player.x - 22, y: player.y - 130, w: 44, h: 150 };
+  }
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  // ====== particles ======
+  function spawnPopup(x, y, text, color) {
+    particles.push({ x, y, vx: 0, vy: -50, life: 1.0, text, color });
+  }
+
+  // ====== draw helpers ======
+  function drawBackground(now) {
+    // sky gradient is via CSS, but we add scrolling clouds + trees
+    // clouds
+    for (let i = 0; i < 4; i++) {
+      const cx = ((now * 0.02 + i * 280) % (W + 200)) - 100;
+      const cy = 60 + (i % 2) * 40;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 50, 18, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 30, cy - 10, 35, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 30, cy - 5, 30, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // background trees
+    for (let i = 0; i < 6; i++) {
+      const tx = ((i * 180 + 60) - (now * 0.03) % 1080 + 1080) % (W + 200) - 50;
+      const ty = GROUND_Y - 90;
+      // trunk
+      ctx.fillStyle = '#6b4a2a';
+      ctx.fillRect(tx + 22, ty + 60, 14, 40);
+      // foliage
+      ctx.fillStyle = '#3a8c3a';
+      ctx.beginPath();
+      ctx.arc(tx + 29, ty + 36, 32, 0, Math.PI * 2);
+      ctx.arc(tx + 12, ty + 50, 22, 0, Math.PI * 2);
+      ctx.arc(tx + 46, ty + 50, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // ground stripe (sidewalk)
+    ctx.fillStyle = '#cfc7b8';
+    ctx.fillRect(0, GROUND_Y, W, 30);
+    ctx.fillStyle = '#a89a7a';
+    ctx.fillRect(0, GROUND_Y, W, 4);
+    // sidewalk seams (scrolling subtly)
+    ctx.strokeStyle = '#8a7a5a';
+    ctx.lineWidth = 1.5;
+    const seamOffset = -((player.x * 0.4) % 80);
+    for (let x = seamOffset; x < W; x += 80) {
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y + 4);
+      ctx.lineTo(x, GROUND_Y + 30);
+      ctx.stroke();
+    }
+    // grass below
+    ctx.fillStyle = '#6fb958';
+    ctx.fillRect(0, GROUND_Y + 30, W, H - GROUND_Y - 30);
+    // little grass tufts
+    ctx.strokeStyle = '#3a8c3a';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 30; i++) {
+      const gx = (i * 47 + (player.x * 0.3 % 47)) % W;
+      const gy = GROUND_Y + 38 + (i % 3) * 12;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx - 2, gy - 6);
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + 2, gy - 6);
+      ctx.stroke();
+    }
+  }
+
+  function drawPlayer(now) {
+    if (!SPRITES.mom) return;
+    const bob = Math.sin(player.walkPhase) * 3;
+    const flip = player.vx < -0.1; // face left when walking left
+    ctx.save();
+    ctx.translate(player.x, player.y - 130 + bob);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(SPRITES.mom, -45, 0, 90, 160);
+    ctx.restore();
+  }
+
+  function drawDogs(now) {
+    if (!SPRITES.dog1 || !SPRITES.dog2) return;
+    // position dogs relative to player
+    const targetX1 = player.x - 70;
+    const targetX2 = player.x - 130;
+    // smooth follow
+    dogs[0].x += (targetX1 - dogs[0].x) * 0.12;
+    dogs[1].x += (targetX2 - dogs[1].x) * 0.10;
+
+    // leash lines (from mom's back hand area to each dog collar)
+    const handX = player.x + (player.vx < -0.1 ? 36 : -36);
+    const handY = player.y - 38;
+    ctx.strokeStyle = '#7a4a2a';
+    ctx.lineWidth = 1.6;
+    for (const d of dogs) {
+      const dogNeckX = d.x + 18;
+      const dogNeckY = d.y - 20;
+      ctx.beginPath();
+      ctx.moveTo(handX, handY);
+      ctx.bezierCurveTo(handX, handY + 30, (handX + dogNeckX)/2, dogNeckY - 20, dogNeckX, dogNeckY);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < dogs.length; i++) {
+      const d = dogs[i];
+      const bob = Math.sin(d.walkPhase) * 2;
+      const sprite = i === 0 ? SPRITES.dog1 : SPRITES.dog2;
+      ctx.save();
+      ctx.translate(d.x, d.y - 50 + bob);
+      // tail wag - just slight tilt for fun
+      const tilt = Math.sin(d.walkPhase * 1.5) * 0.04;
+      ctx.rotate(tilt);
+      ctx.drawImage(sprite, -40, 0, 80, 56);
+      ctx.restore();
+    }
+  }
+
+  function drawCollectibles() {
+    for (const c of collectibles) {
+      const img = c.type === 'cupcake' ? SPRITES.cupcake : SPRITES.shrimp;
+      if (!img) continue;
+      ctx.save();
+      ctx.translate(c.x + c.w/2, c.y + c.h/2);
+      ctx.rotate(c.rot);
+      // little shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.beginPath();
+      ctx.ellipse(0, c.h/2 + 4, c.w/2.4, 3, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.drawImage(img, -c.w/2, -c.h/2, c.w, c.h);
+      ctx.restore();
+    }
+  }
+
+  function drawParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life * 1.5);
+      ctx.fillStyle = p.color;
+      ctx.font = 'bold 28px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 4;
+      ctx.strokeText(p.text, p.x, p.y);
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
+  }
+
+  // ====== game loop ======
+  function loop(now) {
+    if (!running) return;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // input
+    let dir = 0;
+    if (keys['arrowleft'] || keys['a']) dir -= 1;
+    if (keys['arrowright'] || keys['d']) dir += 1;
+    dir += touchDir;
+    dir = Math.max(-1, Math.min(1, dir));
+
+    player.vx = dir * player.speed;
+    player.x += player.vx;
+    if (player.x < 60) player.x = 60;
+    if (player.x > W - 60) player.x = W - 60;
+
+    if (Math.abs(player.vx) > 0.1) {
+      player.walkPhase += dt * 8;
+      dogs[0].walkPhase += dt * 9;
+      dogs[1].walkPhase += dt * 8.5;
+    }
+
+    // spawn
+    maybeSpawn(dt);
+
+    // move collectibles
+    const pHit = playerHitbox();
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+      const c = collectibles[i];
+      c.y += c.vy * dt;
+      c.rot += c.rotV * dt;
+
+      // collision with player body
+      const cBox = { x: c.x + 6, y: c.y + 6, w: c.w - 12, h: c.h - 12 };
+      if (rectsOverlap(pHit, cBox)) {
+        if (c.type === 'cupcake') {
+          score += 10;
+          spawnPopup(c.x + c.w/2, c.y, '+10', '#2a8c3a');
+        } else {
+          score -= 5;
+          spawnPopup(c.x + c.w/2, c.y, '−5', '#c0392b');
+        }
+        updateHUD();
+        collectibles.splice(i, 1);
+        continue;
+      }
+
+      // also collision with dog (cupcake: dog eats it = points; shrimp: dog eats it = penalty)
+      let dogAte = false;
+      for (const d of dogs) {
+        const dBox = { x: d.x - 30, y: d.y - 50, w: 70, h: 50 };
+        if (rectsOverlap(dBox, cBox)) {
+          if (c.type === 'cupcake') {
+            score += 10;
+            spawnPopup(c.x + c.w/2, c.y, '+10', '#2a8c3a');
+          } else {
+            score -= 5;
+            spawnPopup(c.x + c.w/2, c.y, '−5', '#c0392b');
+          }
+          updateHUD();
+          dogAte = true;
+          break;
+        }
+      }
+      if (dogAte) { collectibles.splice(i, 1); continue; }
+
+      // off-screen
+      if (c.y > H + 60) collectibles.splice(i, 1);
+    }
+
+    // draw
+    ctx.clearRect(0, 0, W, H);
+    drawBackground(now);
+    drawCollectibles();
+    drawDogs(now);
+    drawPlayer(now);
+    drawParticles(dt);
+
+    requestAnimationFrame(loop);
+  }
+
+  // ====== boot ======
+  (async function init() {
+    await loadSprites();
+    // Initial poster frame
+    ctx.clearRect(0,0,W,H);
+    drawBackground(0);
+    drawDogs(0);
+    drawPlayer(0);
+  })();
+
+  // responsive canvas — fit to viewport while preserving aspect
+  function fit() {
+    const wrap = document.getElementById('game-wrap');
+    const aspect = W / H;
+    const availW = wrap.clientWidth;
+    const availH = wrap.clientHeight;
+    let cw = availW, ch = availW / aspect;
+    if (ch > availH) { ch = availH; cw = availH * aspect; }
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
